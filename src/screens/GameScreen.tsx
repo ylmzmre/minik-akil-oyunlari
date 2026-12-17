@@ -50,22 +50,22 @@ function renderShapeIcon(shape: ShapeKind, color: string, isOutline = false) {
             styles.triangle,
             isOutline
               ? {
-                  borderBottomColor: "transparent",
+                  borderBottomColor: color,
                   opacity: 0.35,
-                  backgroundColor: color,
                 }
-              : { borderBottomColor: color },
+              : {
+                  borderBottomColor: color,
+                },
           ]}
         />
       );
     case "star":
     default:
       return (
-        <Text
-          style={[styles.starIcon, { color: isOutline ? color : "#FFFFFF" }]}
-        >
-          ★
-        </Text>
+        <View style={[styles.starWrapper, isOutline && { opacity: 0.35 }]}>
+          <View style={[styles.starTriangleUp, { borderBottomColor: color }]} />
+          <View style={[styles.starTriangleDown, { borderTopColor: color }]} />
+        </View>
       );
   }
 }
@@ -344,6 +344,7 @@ export default function GameScreen({
     setShowReward(false);
     setMatchedIds([]);
     completedLevelRef.current = null;
+    rewardScale.setValue(0.6);
     setCurrentIdx((prev) => (prev + 1) % LEVELS.length);
   };
 
@@ -408,7 +409,7 @@ export default function GameScreen({
         <View style={styles.rowContainer}>
           {level.pieces.map((piece) => (
             <DraggablePieceCard
-              key={piece.id}
+              key={`${level.id}-${piece.id}`}
               piece={piece}
               isMatched={matchedIds.includes(piece.id)}
               targetBoxesRef={targetBoxesRef}
@@ -485,6 +486,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     gap: 20,
+    zIndex: 5,
   },
   targetSlot: {
     width: 112,
@@ -527,10 +529,48 @@ const styles = StyleSheet.create({
     borderWidth: 4,
   },
   triangle: {
-    width: 62,
-    height: 62,
-    borderRadius: 10,
-    transform: [{ rotate: "45deg" }],
+    width: 0,
+    height: 0,
+    backgroundColor: "transparent",
+    borderStyle: "solid",
+    borderLeftWidth: 34,
+    borderRightWidth: 34,
+    borderBottomWidth: 62,
+    borderLeftColor: "transparent",
+    borderRightColor: "transparent",
+    borderBottomColor: "#FFD166",
+  },
+  starWrapper: {
+    width: 68,
+    height: 68,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  starTriangleUp: {
+    position: "absolute",
+    top: 4,
+    width: 0,
+    height: 0,
+    backgroundColor: "transparent",
+    borderStyle: "solid",
+    borderLeftWidth: 30,
+    borderRightWidth: 30,
+    borderBottomWidth: 44,
+    borderLeftColor: "transparent",
+    borderRightColor: "transparent",
+  },
+  starTriangleDown: {
+    position: "absolute",
+    bottom: 4,
+    width: 0,
+    height: 0,
+    backgroundColor: "transparent",
+    borderStyle: "solid",
+    borderLeftWidth: 30,
+    borderRightWidth: 30,
+    borderTopWidth: 44,
+    borderLeftColor: "transparent",
+    borderRightColor: "transparent",
   },
   starIcon: {
     fontSize: 64,
