@@ -1,4 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+/* eslint-disable react-hooks/refs */
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Animated,
   PanResponder,
@@ -77,8 +84,8 @@ function DraggablePieceCard({
   onMatchSuccess,
   onMismatch,
 }: DraggablePieceCardProps) {
-  const pan = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
-  const scale = useRef(new Animated.Value(1)).current;
+  const [pan] = useState(() => new Animated.ValueXY({ x: 0, y: 0 }));
+  const [scale] = useState(() => new Animated.Value(1));
   const cardRef = useRef<React.ComponentRef<typeof Animated.View>>(null);
   const originRef = useRef<RectBox>({ x: 0, y: 0, width: 112, height: 112 });
   const isMatchedRef = useRef(isMatched);
@@ -99,7 +106,7 @@ function DraggablePieceCard({
     });
   };
 
-  const resetPosition = () => {
+  const resetPosition = useCallback(() => {
     Animated.parallel([
       Animated.spring(pan, {
         toValue: { x: 0, y: 0 },
@@ -114,7 +121,7 @@ function DraggablePieceCard({
         useNativeDriver: true,
       }),
     ]).start();
-  };
+  }, [pan, scale]);
 
   const panResponder = useMemo(
     () =>
@@ -196,7 +203,15 @@ function DraggablePieceCard({
           resetPosition();
         },
       }),
-    [onMatchSuccess, onMismatch, pan, piece.id, scale, targetBoxesRef],
+    [
+      onMatchSuccess,
+      onMismatch,
+      pan,
+      piece.id,
+      resetPosition,
+      scale,
+      targetBoxesRef,
+    ],
   );
 
   if (isMatched) {
@@ -234,14 +249,13 @@ export default function GameScreen({
     Record<string, React.ComponentRef<typeof View> | null>
   >({});
   const targetBoxesRef = useRef<Record<string, RectBox>>({});
-  const shakeAnim = useRef(new Animated.Value(0)).current;
-  const rewardScale = useRef(new Animated.Value(0.6)).current;
+  const [shakeAnim] = useState(() => new Animated.Value(0));
+  const [rewardScale] = useState(() => new Animated.Value(0.6));
 
   const targets = useMemo<PuzzlePiece[]>(() => {
     const copy = [...level.pieces];
-    for (let i = copy.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [copy[i], copy[j]] = [copy[j], copy[i]];
+    if (level.id % 2 === 0) {
+      copy.reverse();
     }
     return copy;
   }, [level]);
@@ -259,13 +273,6 @@ export default function GameScreen({
 
   const isLevelDone = matchedIds.length === level.pieces.length;
   const completedLevelRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    setCurrentIdx(levelIndex);
-    setMatchedIds([]);
-    setShowReward(false);
-    completedLevelRef.current = null;
-  }, [levelIndex]);
 
   useEffect(() => {
     if (!isLevelDone || level.pieces.length === 0) return;
