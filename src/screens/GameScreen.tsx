@@ -16,6 +16,7 @@ import {
 } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { LEVELS, PuzzlePiece, ShapeKind } from "../data/levels";
+import { kidFeedback } from "../utils/feedback";
 
 interface RectBox {
   x: number;
@@ -275,11 +276,19 @@ export default function GameScreen({
   const completedLevelRef = useRef<number | null>(null);
 
   useEffect(() => {
+    kidFeedback.init();
+    return () => {
+      kidFeedback.cleanup();
+    };
+  }, []);
+
+  useEffect(() => {
     if (!isLevelDone || level.pieces.length === 0) return;
     if (completedLevelRef.current === level.id) return;
 
     completedLevelRef.current = level.id;
     setShowReward(true);
+    kidFeedback.triggerReward();
     rewardScale.setValue(0.6);
     Animated.spring(rewardScale, {
       toValue: 1,
@@ -298,6 +307,7 @@ export default function GameScreen({
   ]);
 
   const triggerGentleShake = () => {
+    kidFeedback.triggerMismatch();
     shakeAnim.setValue(0);
     Animated.sequence([
       Animated.timing(shakeAnim, {
@@ -324,6 +334,7 @@ export default function GameScreen({
   };
 
   const handleMatchSuccess = (pieceId: string) => {
+    kidFeedback.triggerMatch();
     setMatchedIds((prev) =>
       prev.includes(pieceId) ? prev : [...prev, pieceId],
     );

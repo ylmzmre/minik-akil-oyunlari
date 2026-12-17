@@ -1,60 +1,58 @@
-import { Audio } from "expo-av";
+import {
+  createAudioPlayer,
+  setAudioModeAsync,
+  type AudioPlayer,
+} from "expo-audio";
 import * as Haptics from "expo-haptics";
 
 export type FeedbackEvent = "match" | "mismatch" | "reward";
-
-interface SoundEntry {
-  sound: Audio.Sound | null;
-  loaded: boolean;
-}
 
 class KidFeedbackManager {
   private soundEnabled = true;
   private hapticsEnabled = true;
   private isInitializing = false;
-  private sounds: Record<FeedbackEvent, SoundEntry> = {
-    match: { sound: null, loaded: false },
-    mismatch: { sound: null, loaded: false },
-    reward: { sound: null, loaded: false },
-  };
+  private players: Partial<Record<FeedbackEvent, AudioPlayer>> = {};
 
   async init(): Promise<void> {
     if (this.isInitializing) return;
     this.isInitializing = true;
 
     try {
-      await Audio.setAudioModeAsync({
-        playsInSilentModeIOS: true,
-        staysActiveInBackground: false,
-        shouldDuckAndroid: true,
+      await setAudioModeAsync({
+        playsInSilentMode: true,
+        shouldPlayInBackground: false,
       });
 
-      // Ses dosyalarınızı src/assets/sounds/ içine eklediğinizde aktif olur
-      await Promise.all([
-        this.loadSound("match", () => require("../assets/sounds/pop.mp3")),
-        this.loadSound("mismatch", () => require("../assets/sounds/boing.mp3")),
-        this.loadSound("reward", () => require("../assets/sounds/cheer.mp3")),
-      ]);
+      this.loadPlayer("match", () => require("../assets/sounds/pop.mp3"), 0.85);
+      this.loadPlayer(
+        "mismatch",
+        () => require("../assets/sounds/boing.mp3"),
+        0.45,
+      );
+      this.loadPlayer(
+        "reward",
+        () => require("../assets/sounds/cheer.mp3"),
+        0.85,
+      );
     } catch {
-      // Ses dosyaları henüz eklenmemişse güvenli şekilde devam et
+      // Ses modülü veya dosyalar henüz hazır değilse güvenli devam et
     } finally {
       this.isInitializing = false;
     }
   }
 
-  private async loadSound(
+  private loadPlayer(
     event: FeedbackEvent,
     requireFn: () => number,
-  ): Promise<void> {
+    volume: number,
+  ): void {
     try {
-      const moduleAsset = requireFn();
-      const { sound } = await Audio.Sound.createAsync(moduleAsset, {
-        shouldPlay: false,
-        volume: event === "mismatch" ? 0.45 : 0.85,
-      });
-      this.sounds[event] = { sound, loaded: true };
+      const source = requireFn();
+      const player = createAudioPlayer(source);
+      player.volume = volume;
+      this.players[event] = player;
     } catch {
-      this.sounds[event] = { sound: null, loaded: false };
+      // Ses dosyası yoksa hata vermeden geç
     }
   }
 
@@ -101,7 +99,6 @@ class KidFeedbackManager {
   private async triggerMismatchHaptics(): Promise<void> {
     if (!this.hapticsEnabled) return;
     try {
-      // 3-5 yaş için sert hata titreşimi yerine hafif uyarı darbesi
       await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     } catch {
       // Cihaz desteklemiyorsa sessiz geç
@@ -122,34 +119,27 @@ class KidFeedbackManager {
 
   private async playSound(event: FeedbackEvent): Promise<void> {
     if (!this.soundEnabled) return;
-    const entry = this.sounds[event];
-    if (!entry.loaded || !entry.sound) return;
+    const player = this.players[event];
+    if (!player) return;
 
     try {
-      await entry.sound.replayAsync();
+      player.seekTo(0);
+      player.play();
     } catch {
       // Oynatma hatası oyun akışını bozmasın
     }
   }
 
   async cleanup(): Promise<void> {
-    const entries = Object.values(this.sounds);
-    await Promise.all(
-      entries.map(async (entry) => {
-        if (entry.sound) {
-          try {
-            await entry.sound.unloadAsync();
-          } catch {
-            // Temizleme sırasında hata olursa yok say
-          }
-        }
-      }),
-    );
-    this.sounds = {
-      match: { sound: null, loaded: false },
-      mismatch: { sound: null, loaded: false },
-      reward: { sound: null, loaded: false },
-    };
+    const entries = Object.values(this.players);
+    entries.forEach((player) => {
+      try {
+        player?.remove();
+      } catch {
+        // Temizleme sırasında hata olursa yok say
+      }
+    });
+    this.players = {};
   }
 }
 
